@@ -8,8 +8,8 @@ async function refresh(){
  const {data:{session},error}=await db.auth.getSession();
  if(error){status('Não foi possível verificar a sessão. Tenta novamente.');return}
  $('loginPanel').hidden=!!session;$('passwordPanel').hidden=!session||!needsPassword;$('catalog').hidden=!session||needsPassword;$('logout').hidden=!session;
- $('seriesList').replaceChildren(); if(!session){status('');return} if(needsPassword){status('');return}
- $('account').textContent=session.user.email||'';status('A verificar o teu acesso…');
+ $('adminPanel').hidden=true; $('seriesList').replaceChildren(); if(!session){status('');return} if(needsPassword){status('');return}
+ $('account').textContent=session.user.email||''; await loadAdmin(session); status('A verificar o teu acesso…');
  const {data:access,error:ae}=await db.from('user_access').select('status,expires_at').eq('user_id',session.user.id).maybeSingle();
  if(ae){status('Não foi possível verificar o acesso. Tenta novamente.');return}
  if(!access||access.status!=='active'||(access.expires_at&&new Date(access.expires_at)<=new Date())){status('Esta conta ainda não tem acesso ativo. Contacta o administrador da VÉRTICE.');return}
@@ -22,6 +22,38 @@ async function refresh(){
   if(ee){let p=document.createElement('p');p.textContent='Não foi possível carregar os episódios.';info.append(p)}else if(!eps.length){let p=document.createElement('p');p.textContent='Sem episódios publicados.';info.append(p)}else for(const ep of eps){let b=document.createElement('button');b.className='primary';b.textContent=`▶  Temporada ${ep.season} · Episódio ${ep.episode_number}`;b.onclick=()=>play(ep,item.title,b);info.append(b)}card.append(cover,info);$('seriesList').append(card)
  }
 }
+async function loadAdmin(session){
+ const {data:admin,error}=await db.from('vertice_admins').select('user_id').eq('user_id',session.user.id).maybeSingle();
+ if(error||!admin)return;
+ const {data:series,error:se}=await db.from('series').select('id,title').eq('status','published').order('title');
+ $('adminPanel').hidden=false;let select=$('adminSeries');select.replaceChildren();
+ if(se||!series?.length){let o=document.createElement('option');o.textContent=se?'Não foi possível carregar as séries':'Não há séries publicadas';o.value='';select.append(o);return}
+ for(const item of series){let o=document.createElement('option');o.value=item.id;o.textContent=item.title;select.append(o)}
+}
+async function uploadEpisode(e){
+ e.preventDefault();const out=$('uploadStatus'),form=e.currentTarget,button=form.querySelector('button'),file=$('adminFile').files[0];
+ if(!file)return;if(file.size>52428800){out.textContent='O vídeo ultrapassa o limite de 50 MB. Escolhe um ficheiro menor.';return}
+ if(file.type&&file.type!=='video/mp4'){out.textContent='Escolhe um vídeo MP4.';return}
+ const {data:{session}}=await db.auth.getSession();if(!session){out.textContent='A sessão terminou. Entra novamente.';return}
+ const series=$('adminSeries').value,season=Number($('adminSeason').value),number=Number($('adminEpisode').value);
+ if(!series||!Number.isInteger(season)||season<1||!Number.isInteger(number)||number<1){out.textContent='Preenche a série, temporada e número do episódio.';return}
+ button.disabled=true;out.textContent='A verificar o episódio…';
+ try{
+  const {data:existing,error:checkError}=await db.from('episodes').select('id').eq('series_id',series).eq('season',season).eq('episode_number',number).maybeSingle();
+  if(checkError)throw Error('Não foi possível verificar se o episódio já existe.');
+  if(existing)throw Error('Esse número de episódio já existe nesta temporada.');
+  const uid=crypto.randomUUID();const path='admin/'+session.user.id+'/'+uid+'.mp4';
+  out.textContent='A enviar o vídeo. Mantém esta página aberta até terminar…';
+  const {error:up}=await db.storage.from('vertice-videos').upload(path,file,{contentType:'video/mp4',upsert:false});
+  if(up)throw Error('Não foi possível enviar o vídeo. Verifica a ligação, o formato e o limite de 50 MB.');
+  out.textContent='Vídeo enviado. A guardar os dados do episódio…';
+  const published=true;
+  const {error:save}=await db.from('episodes').insert({id:'EP-'+uid,series_id:series,season:season,episode_number:number,title:'Episódio '+number,storage_path:path,published:published});
+  if(save)throw Error('O vídeo foi enviado, mas não foi possível registar o episódio. Não está disponível no catálogo; contacta o administrador para corrigir.');
+  form.reset();$('adminSeason').value=1;out.textContent=published?'Episódio publicado com sucesso.':'Episódio guardado como rascunho; ainda não aparece no catálogo.';
+  await refresh();
+ }catch(err){out.textContent=err.message||'Não foi possível concluir o envio.'}finally{button.disabled=false}
+}
 async function play(ep,title,button){if(!ep.storage_path){status('Este episódio ainda não está disponível.');return}button.disabled=true;status('A preparar o vídeo…');const {data,error}=await db.storage.from('vertice-videos').createSignedUrl(ep.storage_path,1800);button.disabled=false;if(error||!data?.signedUrl){status('Não foi possível abrir o episódio. Verifica a tua ligação e o acesso.');return}$('videoTitle').textContent=title+' · '+ep.title;$('video').src=data.signedUrl;$('overlay').hidden=false;status('');$('video').play().catch(()=>{});}
-window.addEventListener('DOMContentLoaded',()=>{if(!window.supabase){status('Não foi possível iniciar a aplicação. Verifica a ligação e recarrega.');return}db=window.supabase.createClient(PROJECT,PUBLIC_KEY);$('loginForm').addEventListener('submit',async e=>{e.preventDefault();let b=e.currentTarget.querySelector('button');b.disabled=true;status('A entrar…');const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});b.disabled=false;if(error){status('Não foi possível entrar. Confirma o email e a palavra-passe.');return}$('password').value='';await refresh()});$('passwordForm').onsubmit=async e=>{e.preventDefault();const p=$('newPassword').value;if(p!==$('confirmPassword').value){status('As palavras-passe não coincidem.');return}const button=e.currentTarget.querySelector('button');button.disabled=true;const {error}=await db.auth.updateUser({password:p});button.disabled=false;if(error){status('Não foi possível guardar a palavra-passe. Tenta novamente.');return}e.currentTarget.reset();needsPassword=false;sessionStorage.removeItem('vertice_password_setup');await refresh()};$('logout').onclick=async()=>{closeVideo();needsPassword=false;sessionStorage.removeItem('vertice_password_setup');await db.auth.signOut();await refresh()};$('close').onclick=closeVideo;$('fullscreen').onclick=async()=>{const v=$('video');if(typeof v.webkitEnterFullscreen==='function'){v.webkitEnterFullscreen();return}const el=$('player');try{if(!document.fullscreenElement&&el.requestFullscreen)await el.requestFullscreen();else if(!document.fullscreenElement&&v.requestFullscreen)await v.requestFullscreen();else if(document.fullscreenElement)await document.exitFullscreen()}catch{status('O navegador não disponibilizou o ecrã inteiro neste momento. Usa o botão de ecrã inteiro do próprio vídeo.')}};$('overlay').onclick=e=>{if(e.target===$('overlay'))closeVideo()};refresh()});
+window.addEventListener('DOMContentLoaded',()=>{if(!window.supabase){status('Não foi possível iniciar a aplicação. Verifica a ligação e recarrega.');return}db=window.supabase.createClient(PROJECT,PUBLIC_KEY);$('uploadForm').addEventListener('submit',uploadEpisode);$('loginForm').addEventListener('submit',async e=>{e.preventDefault();let b=e.currentTarget.querySelector('button');b.disabled=true;status('A entrar…');const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});b.disabled=false;if(error){status('Não foi possível entrar. Confirma o email e a palavra-passe.');return}$('password').value='';await refresh()});$('passwordForm').onsubmit=async e=>{e.preventDefault();const p=$('newPassword').value;if(p!==$('confirmPassword').value){status('As palavras-passe não coincidem.');return}const button=e.currentTarget.querySelector('button');button.disabled=true;const {error}=await db.auth.updateUser({password:p});button.disabled=false;if(error){status('Não foi possível guardar a palavra-passe. Tenta novamente.');return}e.currentTarget.reset();needsPassword=false;sessionStorage.removeItem('vertice_password_setup');await refresh()};$('logout').onclick=async()=>{closeVideo();needsPassword=false;sessionStorage.removeItem('vertice_password_setup');await db.auth.signOut();await refresh()};$('close').onclick=closeVideo;$('fullscreen').onclick=async()=>{const v=$('video');if(typeof v.webkitEnterFullscreen==='function'){v.webkitEnterFullscreen();return}const el=$('player');try{if(!document.fullscreenElement&&el.requestFullscreen)await el.requestFullscreen();else if(!document.fullscreenElement&&v.requestFullscreen)await v.requestFullscreen();else if(document.fullscreenElement)await document.exitFullscreen()}catch{status('O navegador não disponibilizou o ecrã inteiro neste momento. Usa o botão de ecrã inteiro do próprio vídeo.')}};$('overlay').onclick=e=>{if(e.target===$('overlay'))closeVideo()};refresh()});
 function closeVideo(){$('video').pause();$('video').removeAttribute('src');$('video').load();$('overlay').hidden=true}
