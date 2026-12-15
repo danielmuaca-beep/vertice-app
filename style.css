@@ -16,3 +16,5 @@
 .text-button{background:none;border:0;color:var(--gold);padding:4px;text-decoration:underline;cursor:pointer;font:inherit}.panel form[hidden]{display:none!important}.admin-details>form{max-width:none}
 .credential-result{border:1px solid #766447;border-radius:12px;padding:14px;background:#17131b}.credential-result input[readonly]{width:100%;user-select:all}.admin-panel input[type=datetime-local]{color-scheme:dark}
 .customer-list{display:grid;gap:10px;margin-top:12px}.customer-card{padding:14px;border:1px solid #3e3544;border-radius:12px;background:#17131c}.customer-card p{margin:6px 0 0}
+
+.customer-edit{display:grid;gap:8px;margin-top:12px}.customer-edit input{width:100%;box-sizing:border-box}.check-label{display:flex;align-items:center;gap:8px}.check-label input{width:auto}
