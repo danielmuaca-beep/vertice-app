@@ -38,14 +38,21 @@ async function loadAdmin(session){
   const label=document.createElement('label');label.className='cover-choice';const radio=document.createElement('input');radio.type='radio';radio.name='coverSeries';radio.value=item.id;radio.required=true;const text=document.createElement('span');text.textContent=item.title+(item.status==='draft'?' (rascunho)':'');label.append(radio,text);coverOptions.append(label)}
 }
 async function createQuickAccess(e){
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type=submit]'),out=$('quickStatus'),box=$('quickCredentials'),months=Number($('quickMonths').value);box.hidden=true;button.disabled=true;out.textContent='A criar conta individual…';
- try{const {data:{session}}=await db.auth.getSession();if(!session)throw Error('A sessão terminou. Entra novamente.');const {data,error}=await db.functions.invoke('admin-create-customer',{body:{months}});if(error){let details;try{details=await error.context.json()}catch{}throw Error(details?.error||'Não foi possível criar o acesso. Tenta novamente.')}if(data?.error)throw Error(data.error);form.reset();$('issuedUsername').value=data.username;$('issuedPassword').value=data.password;$('issuedExpiry').value=new Date(data.expires_at).toLocaleDateString('pt-PT');box.hidden=false;out.textContent='Acesso individual criado e ativado.'}catch(err){out.textContent=err.message||'Não foi possível criar o acesso.'}finally{button.disabled=false}
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type=submit]'),out=$('quickStatus'),box=$('quickCredentials'),days=Number($('quickMonths').value);box.hidden=true;button.disabled=true;out.textContent='A criar ID e senha temporária…';
+ try{
+  const {data:current,error:refreshError}=await db.auth.refreshSession();
+  if(refreshError||!current?.session?.access_token)throw Error('A tua sessão terminou. Sai e volta a entrar como administrador.');
+  const {data,error}=await db.functions.invoke('admin-create-customer',{headers:{Authorization:`Bearer ${current.session.access_token}`},body:{days}});
+  if(error){let details;try{details=await error.context.json()}catch{};if(error.context?.status===401)throw Error('Sessão inválida ou expirada. Sai e volta a entrar como administrador.');throw Error(details?.error||'Não foi possível criar o acesso. Verifica a ligação e tenta novamente.')}
+  if(data?.error)throw Error(data.error);if(!data?.username||!data?.password||!data?.expires_at)throw Error('Resposta incompleta. Não repitas sem verificar se a conta foi criada.');
+  form.reset();$('issuedUsername').value=data.username;$('issuedPassword').value=data.password;$('issuedExpiry').value=new Date(data.expires_at).toLocaleDateString('pt-PT');box.hidden=false;out.textContent='Acesso individual criado e ativado.'
+ }catch(err){out.textContent=err.message||'Não foi possível criar o acesso.'}finally{button.disabled=false}
 }
 async function manageAccess(e){
  e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type=submit]'),out=$('accessResult'),login=$('accessEmail').value.trim().toLowerCase(),accessStatus=$('accessStatus').value,expiryValue=$('accessExpiry').value;
  let expiresAt=null;if(expiryValue){const d=new Date(expiryValue);if(Number.isNaN(d.getTime())){out.textContent='Confirma a data de validade.';return}expiresAt=d.toISOString()}
  button.disabled=true;out.textContent='A guardar…';
- try{const {data,error}=await db.rpc('admin_set_vertice_access',{p_email:toAuthEmail(login),p_status:accessStatus,p_expires_at:expiresAt});if(error)throw Error('Não foi possível atualizar o acesso. Confirma o ID/email e tenta novamente.');if(data!==true)throw Error('Não foi possível atualizar o acesso. A conta não foi encontrada.');out.textContent=accessStatus==='active'?'Acesso ativado para este ID.':'Acesso desativado.';form.reset()}catch(err){out.textContent=err.message||'Não foi possível guardar o acesso.'}finally{button.disabled=false}
+ try{const {data,error}=await db.rpc('admin_set_vertice_access',{p_email:login,p_status:accessStatus,p_expires_at:expiresAt});if(error)throw Error('Não foi possível atualizar o acesso. Confirma o ID/email e tenta novamente.');if(data!==true)throw Error('Não foi possível atualizar o acesso. A conta não foi encontrada.');out.textContent=accessStatus==='active'?'Acesso ativado para este ID.':'Acesso desativado.';form.reset()}catch(err){out.textContent=err.message||'Não foi possível guardar o acesso.'}finally{button.disabled=false}
 }
 async function createSeries(e){
  e.preventDefault();const form=e.currentTarget,button=form.querySelector('button'),out=$('seriesStatus'),title=$('seriesTitle').value.trim(),synopsis=$('seriesSynopsis').value.trim(),category=$('seriesCategory').value.trim(),year=$('seriesYear').value,cover=$('seriesCover').files[0];
