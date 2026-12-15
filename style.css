@@ -5,3 +5,7 @@
 .admin-panel{max-width:700px}.admin-panel select{background:#100e13;border:1px solid #544553;border-radius:9px;color:white;padding:13px;font-size:16px}.admin-panel .check{display:flex;align-items:center;gap:8px}.admin-panel .check input{margin:0}
 
 .admin-panel textarea{background:#100e13;border:1px solid #544553;border-radius:9px;color:white;padding:13px;font:inherit;resize:vertical}.admin-panel hr{border:0;border-top:1px solid #544553;margin:28px 0}.admin-panel h3{margin:8px 0}
+
+.queue-panel{margin:12px auto;padding:14px;max-height:35vh;overflow:auto;background:#17131b;border:1px solid #544553;border-radius:12px;text-align:left}.queue-item{display:block;width:100%;margin:6px 0;padding:10px;background:#28212d;color:white;border:1px solid #544553;border-radius:8px;text-align:left}.queue-panel[hidden]{display:none}
+
+.player:fullscreen video{flex:1 1 0;min-height:0;height:auto}.player:fullscreen .queue-panel{flex:0 1 auto;width:100%;max-height:25vh}.player:fullscreen #playerStatus:empty{display:none}.player:fullscreen #queueToggle,.player:fullscreen .fullscreen-btn{flex:none}
