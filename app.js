@@ -8,7 +8,7 @@ function toAuthEmail(value){const login=value.trim().toLowerCase();if(login.incl
 async function refresh(){
  const {data:{session},error}=await db.auth.getSession();
  if(error){status('Não foi possível verificar a sessão. Tenta novamente.');return}
- if(session?.user?.user_metadata?.vertice_temp_password){needsPassword=true;sessionStorage.setItem('vertice_password_setup','1')}
+ if(session?.user?.user_metadata?.vertice_temp_password){needsPassword=true;sessionStorage.setItem('vertice_password_setup','1')}else if(session?.user&&!/[&#]type=(invite|recovery)/.test(location.hash)){needsPassword=false;sessionStorage.removeItem('vertice_password_setup')}
  $('loginPanel').hidden=!!session;$('passwordPanel').hidden=!session||!needsPassword;$('catalog').hidden=!session||needsPassword;$('logout').hidden=!session;
  $('adminPanel').hidden=true; $('seriesList').replaceChildren(); if(!session){status('');return} if(needsPassword){status('');return}
  $('account').textContent=session.user.user_metadata?.username||session.user.email||''; await loadAdmin(session); status('A verificar o teu acesso…');
