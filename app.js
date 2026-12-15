@@ -18,18 +18,22 @@ async function refresh(){
  if(!series.length){status('Ainda não há séries publicadas.');return}
  status(''); for(const item of series){
   const {data:eps,error:ee}=await db.from('episodes').select('id,title,season,episode_number,storage_path').eq('series_id',item.id).eq('published',true).order('season').order('episode_number');
-  let card=document.createElement('article');card.className='card';let cover=document.createElement('div');cover.className='cover';if(item.cover_url){cover.style.backgroundImage=`linear-gradient(0deg,#100d14aa,transparent),url(\"${item.cover_url}\")`;cover.style.backgroundSize='cover';cover.style.backgroundPosition='center';cover.setAttribute('role','img');cover.setAttribute('aria-label','Capa de '+item.title)}else cover.textContent='VÉRTICE';let info=document.createElement('div');let label=document.createElement('p');label.className='eyebrow';label.textContent=item.category||'SÉRIE';let title=document.createElement('h3');title.textContent=item.title;let desc=document.createElement('p');desc.className='small';desc.textContent=item.synopsis||'Histórias para ver a qualquer hora.';info.append(label,title,desc);
-  if(ee){let p=document.createElement('p');p.textContent='Não foi possível carregar os episódios.';info.append(p)}else if(!eps.length){let p=document.createElement('p');p.textContent='Sem episódios publicados.';info.append(p)}else for(let i=0;i<eps.length;i++){const ep=eps[i];let b=document.createElement('button');b.className='primary';b.textContent=`▶  Temporada ${ep.season} · Episódio ${ep.episode_number}`;b.onclick=()=>play(ep,item.title,eps,i,true);info.append(b)}card.append(cover,info);$('seriesList').append(card)
+  const card=document.createElement('article');card.className='card';const cover=document.createElement('div');cover.className='cover';if(item.cover_url){cover.style.backgroundImage=`linear-gradient(0deg,#100d14aa,transparent),url("${item.cover_url}")`;cover.setAttribute('role','img');cover.setAttribute('aria-label','Capa de '+item.title)}else cover.textContent='VÉRTICE';
+  const info=document.createElement('div');info.className='series-info';const label=document.createElement('p');label.className='eyebrow';label.textContent=item.category||'SÉRIE';const title=document.createElement('h3');title.textContent=item.title;info.append(label,title);
+  const details=document.createElement('details');details.className='episode-details';const summary=document.createElement('summary');summary.textContent='Abrir série';details.append(summary);cover.style.cursor='pointer';cover.addEventListener('click',()=>{details.open=!details.open});
+  const synopsis=document.createElement('p');synopsis.className='small';synopsis.textContent=item.synopsis||'Histórias para ver a qualquer hora.';details.append(synopsis);if(!ee){const count=document.createElement('p');count.className='small';count.textContent=`${eps.length} episódio${eps.length===1?'':'s'}`;details.append(count)}
+  if(ee){const p=document.createElement('p');p.className='small';p.textContent='Não foi possível carregar os episódios.';details.append(p)}else if(!eps.length){const p=document.createElement('p');p.className='small';p.textContent='Ainda não há episódios publicados.';details.append(p)}else for(let i=0;i<eps.length;i++){const ep=eps[i],button=document.createElement('button');button.className='primary episode-button';button.textContent=`▶  Temporada ${ep.season} · Episódio ${ep.episode_number}`;button.onclick=()=>play(ep,item.title,eps,i,true);details.append(button)}
+  info.append(details);card.append(cover,info);$('seriesList').append(card)
  }
 }
 async function loadAdmin(session){
  const {data:admin,error}=await db.from('vertice_admins').select('user_id').eq('user_id',session.user.id).maybeSingle();
  if(error||!admin)return;
  const {data:series,error:se}=await db.from('series').select('id,title,status').order('title');
- $('adminPanel').hidden=false;let select=$('adminSeries'),coverSelect=$('coverSeries');select.replaceChildren();coverSelect.replaceChildren();
- if(se||!series?.length){let o=document.createElement('option');o.textContent=se?'Não foi possível carregar as séries':'Não há séries publicadas';o.value='';coverSelect.append(o.cloneNode(true));select.append(o);return}
- for(const item of series){let o=document.createElement('option');o.value=item.id;o.textContent=item.title+(item.status==='draft'?' (rascunho)':'');coverSelect.append(o.cloneNode(true));select.append(o)}
- if(series.length){select.value=series[0].id;coverSelect.value=series[0].id}
+ $('adminPanel').hidden=false;const episodeSelect=$('adminSeries'),coverOptions=$('coverSeriesOptions');episodeSelect.replaceChildren();coverOptions.replaceChildren();
+ if(se||!series?.length){const opt=document.createElement('option');opt.textContent=se?'Não foi possível carregar as séries':'Não há séries disponíveis';opt.value='';episodeSelect.append(opt);coverOptions.textContent=se?'Não foi possível carregar as séries.':'Ainda não há séries para editar.';return}
+ for(const item of series){const opt=document.createElement('option');opt.value=item.id;opt.textContent=item.title+(item.status==='draft'?' (rascunho)':'');episodeSelect.append(opt);
+  const label=document.createElement('label');label.className='cover-choice';const radio=document.createElement('input');radio.type='radio';radio.name='coverSeries';radio.value=item.id;radio.required=true;const text=document.createElement('span');text.textContent=item.title+(item.status==='draft'?' (rascunho)':'');label.append(radio,text);coverOptions.append(label)}
 }
 async function createSeries(e){
  e.preventDefault();const form=e.currentTarget,button=form.querySelector('button'),out=$('seriesStatus'),title=$('seriesTitle').value.trim(),synopsis=$('seriesSynopsis').value.trim(),category=$('seriesCategory').value.trim(),year=$('seriesYear').value,cover=$('seriesCover').files[0];
@@ -43,7 +47,7 @@ async function createSeries(e){
  }catch(err){if(uploadedPath)await db.storage.from('vertice-covers').remove([uploadedPath]);out.textContent=err.message||'Não foi possível concluir a criação da série.'}finally{button.disabled=false}
 }
 async function editCover(e){
- e.preventDefault();const form=e.currentTarget,out=$('coverStatus'),button=form.querySelector('button'),file=$('coverFile').files[0],id=$('coverSeries').value;
+ e.preventDefault();const form=e.currentTarget,out=$('coverStatus'),button=form.querySelector('button'),file=$('coverFile').files[0],id=document.querySelector('input[name=coverSeries]:checked')?.value;
  const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
  if(!id||!file||!types[file.type]||file.size>5242880){out.textContent='Escolhe uma série e uma imagem JPG, PNG ou WebP de até 5 MB.';return}
  button.disabled=true;let path=null;

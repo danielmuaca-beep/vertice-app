@@ -11,3 +11,5 @@
 .player:fullscreen video{flex:1 1 0;min-height:0;height:auto}.player:fullscreen .queue-panel{flex:0 1 auto;width:100%;max-height:25vh}.player:fullscreen #playerStatus:empty{display:none}.player:fullscreen #queueToggle,.player:fullscreen .fullscreen-btn{flex:none}
 
 #seriesCover{padding:10px}.cover{background-size:cover;background-position:center;overflow:hidden}.cover[role=img]{color:transparent}
+.field-label{font-size:13px;color:#ded5df}.cover-options{display:grid;gap:8px;margin-bottom:8px}.cover-choice{display:flex;align-items:center;gap:10px;background:#100e13;border:1px solid #544553;border-radius:9px;padding:12px;cursor:pointer}.cover-choice:has(input:checked){border-color:var(--gold);background:#34242a}.cover-choice input{accent-color:var(--gold);margin:0}.series-info{flex:1;min-width:0}.episode-details{margin-top:10px}.episode-details summary{cursor:pointer;color:var(--gold);font-weight:700;padding:9px 0}.episode-button{display:block;margin:8px 0;width:100%;text-align:left}
+.admin-details>summary{cursor:pointer;color:#f9f5f9;font-size:22px;font-weight:750;padding:8px 0}
