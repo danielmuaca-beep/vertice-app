@@ -27,8 +27,9 @@ async function loadAdmin(session){
  if(error||!admin)return;
  const {data:series,error:se}=await db.from('series').select('id,title,status').order('title');
  $('adminPanel').hidden=false;let select=$('adminSeries'),coverSelect=$('coverSeries');select.replaceChildren();coverSelect.replaceChildren();
- if(se||!series?.length){let o=document.createElement('option');o.textContent=se?'Não foi possível carregar as séries':'Não há séries publicadas';o.value='';select.append(o);coverSelect.append(o.cloneNode(true));return}
- for(const item of series){let o=document.createElement('option');o.value=item.id;o.textContent=item.title+(item.status==='draft'?' (rascunho)':'');select.append(o);coverSelect.append(o.cloneNode(true))}
+ if(se||!series?.length){let o=document.createElement('option');o.textContent=se?'Não foi possível carregar as séries':'Não há séries publicadas';o.value='';coverSelect.append(o.cloneNode(true));select.append(o);return}
+ for(const item of series){let o=document.createElement('option');o.value=item.id;o.textContent=item.title+(item.status==='draft'?' (rascunho)':'');coverSelect.append(o.cloneNode(true));select.append(o)}
+ if(series.length){select.value=series[0].id;coverSelect.value=series[0].id}
 }
 async function createSeries(e){
  e.preventDefault();const form=e.currentTarget,button=form.querySelector('button'),out=$('seriesStatus'),title=$('seriesTitle').value.trim(),synopsis=$('seriesSynopsis').value.trim(),category=$('seriesCategory').value.trim(),year=$('seriesYear').value,cover=$('seriesCover').files[0];
